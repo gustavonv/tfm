@@ -1,80 +1,73 @@
 # True / False / Maybe
 
-**An experimental programming language for AI agents to reason about uncertainty and share the evidence behind a decision.**
+**Program the conditions. Let behavior emerge.**
 
-> What happens between `0` and `1`, and how much of it can we bring into code?
+True / False / Maybe (TFM) is an experimental language design for AI agents that need to exchange the evidence behind a decision. Its first implementation is a small Rust library. A `Maybe` holds state that can keep changing. Ask it a question and you get `true` or `false`. Ask a different question and you can get a different answer from the same evidence.
 
-The idea starts with a transistor. As it switches, voltages and currents change over time. In a transistor circuit, a signal near a switching threshold can cross it several times before settling. By the time a program reads a single bit, the history of those transitions may be gone.
+[The Tea Principle](docs/tea-principle.md) · [Experiments](docs/experiments.md) · [Contributing](CONTRIBUTING.md) · [Proprietary license](LICENSE)
 
-We call the idea of bringing this hidden behavior into code **internal uncertainty**. When a signal keeps oscillating between two states, a program should be able to return `maybe` and preserve the pattern that led to it. Another AI agent could then inspect the transitions, spend energy on a longer observation, or decide to wait.
+## The Tea Principle
 
-**Project status** — Language design and research. The examples below illustrate proposed behavior. The syntax, runtime, and hardware interfaces are still open questions.
+> The tea is still just tea. 🍵
 
-## Same average, different behavior
+Steep the same leaves twice in fresh water. The first infusion changes what the second can extract. The leaves carry that history in what remains. They need no record of the ceremony and no goal to make a particular cup.
 
-An agent samples a signal eight times at equal intervals. In each sequence below, four samples are high and four are low. A second agent asks **“Has the signal settled high?”**
+In this model, the leaves start with 80 units. Each infusion transfers half of the remaining units to a fresh cup, rounding up. Two observers use different thresholds.
 
-For this experiment, treat the signal as settled when its last four samples agree.
+| Cup | Extracted | Left in the leaves | At least 30? | At least 15? |
+| --- | ---: | ---: | :---: | :---: |
+| First | 40 | 40 | `true` | `true` |
+| Second | 20 | 20 | `false` | `true` |
+| Third | 10 | 10 | `false` | `false` |
 
-| Samples | Mean | Transitions | Last four | Answer |
-| --- | --- | --- | --- | --- |
-| `00001111` | 0.5 | 1 | `1111` | `true` |
-| `11110000` | 0.5 | 1 | `0000` | `false` |
-| `01010101` | 0.5 | 7 | `0101` | `maybe` |
+The second cup is the interesting one. Both observers agree on the evidence. Each answers a different question.
 
-The first and third sequences have the same average and the same final bit. The order of the samples reveals that one signal stayed high for the last four readings while the other kept switching.
+## Try it locally
 
-### What an agent could send
+The source is public under a [proprietary license](LICENSE). Obtain written permission before use. Authorized users need [stable Rust and Cargo](https://www.rust-lang.org/tools/install). The prototype has no third-party crate dependencies.
 
-In this pseudocode, the observing agent passes the samples along with its decision. The receiving agent can apply a different rule without requesting another measurement.
-
-```text
-samples = [0, 1, 0, 1, 0, 1, 0, 1]
-
-state = match last(samples, 4) {
-    [1, 1, 1, 1] => true
-    [0, 0, 0, 0] => false
-    _            => maybe
-}
-
-send(peer, { state, samples, transitions: count_changes(samples) })
+```sh
+git clone https://github.com/gustavonv/tfm.git
+cd tfm
+cargo run --locked
 ```
 
-The peer receives `maybe` and a record of seven observed transitions. If the next three samples are all `1`, the latest four become `1111` and the same rule returns `true`.
+Here is the second infusion in Rust.
 
-This is where neuroscience inspires the design. Like a living organism, an agent has limited time and energy. Is it worth spending some of that energy on three more observations, or can it act with the uncertainty it already has?
+```rust
+use tfm::{tea::steep, Maybe};
 
-## Can a correctly rounded number lead to the wrong decision?
+let mut leaves = Maybe::new(80);
+let first = steep(&mut leaves);
+let second = steep(&mut leaves);
 
-Suppose an agent asks whether the original value was strictly greater than `0.500`. Both `0.4996` and `0.5004` round to `0.500` at three decimal places. The correct answers are `false` and `true`, respectively.
+assert!(first.observe(|&units| units >= 30));
+assert!(!second.observe(|&units| units >= 30));
+assert!(second.observe(|&units| units >= 15));
+assert_eq!(*second.evidence(), 20);
+```
 
-An agent that receives only the rounded value and its precision can answer `maybe`. If it also receives bounds on the original value, it can test whether every value within those bounds gives the same answer.
+## Explore the experiments
 
-This distinction matters for choosing the next step. An oscillating signal may call for more samples. A rounded value may call for the original data or a higher-precision calculation.
+| Question | Command |
+| --- | --- |
+| Can two light histories end at 60 and trigger different actions? | `cargo run --example luz` |
+| What gets lost when a signal is reduced to its mean? | `cargo run --example trace` |
+| How do “both” and “either” change an answer about recorded intervals? | `cargo run --example intervals` |
+| Can two states with equal measurement probabilities evolve differently? | `cargo run --example quantum` |
 
-## Classical and quantum experiments
+The [experiment notes](docs/experiments.md) explain the models, sources, assumptions and expected results. All examples run locally. The Rust library supports `no_std` builds for embedded experiments.
 
-- **Classical processors** can simulate switching patterns in software or replay recorded samples. The first experiment could run on x86 or on a RISC architecture such as Arm or RISC-V. Studying the physical signal inside a chip would require a measurement interface.
-- **Quantum processors** support superposition natively. In a Rabi experiment, the probability of measuring `1` oscillates as the duration of a resonant drive changes. A quantum experiment could explore this behavior directly by repeating the preparation and measurement at each duration. Each measurement of a qubit in the computational basis yields `0` or `1`. An agent could report `maybe` if the estimated range for the probability of `1` straddles its decision threshold.
+## Research direction
 
-The common question is what information an agent should preserve before it commits to a binary answer. Electrical switching, numerical rounding, and quantum evolution each require their own model.
+The [core](src/lib.rs) lets a model evolve without a built-in reward, objective or requirement to answer a question. The [tests](tests/principle.rs) check how earlier interactions affect later ones. The demonstrations use deterministic rules, recorded data and an ideal one-qubit simulation.
 
-## Technical background
-
-- [Texas Instruments — Implications of Slow or Floating CMOS Inputs, section 2](https://www.ti.com/lit/an/scba004e/scba004e.pdf#page=3)
-- [David Goldberg — What Every Computer Scientist Should Know About Floating-Point Arithmetic](https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html)
-- [IBM Quantum Learning — Nuclear magnetic resonance with Qiskit, Rabi oscillations](https://quantum.cloud.ibm.com/learning/en/modules/quantum-mechanics/nmr-with-qiskit)
+The next question is how two agents can exchange enough evidence to reinterpret an observation under different conditions. A standalone TFM interpreter and physical hardware interfaces remain proposals. Whether consciousness can emerge from interactions is an open research question. This prototype makes no claim of consciousness.
 
 ## Use and licensing
 
 **Copyright © 2026 Gustavo das Neves Vargas. All rights reserved.**
 
-True / False / Maybe is proprietary. Access to this repository alone grants no general license to use the software. Except as permitted by applicable law or platform terms, running, copying, modifying, integrating, redistributing, or commercializing the software requires prior written permission from the rights holder.
+Read the [license](LICENSE) before using, modifying, integrating or redistributing the software. For research, technical evaluation or commercial licensing, contact [Gustavo das Neves Vargas](https://github.com/gustavonv). You can [open a licensing inquiry](https://github.com/gustavonv/tfm/issues/new?title=Licensing%20inquiry) with a brief, nonconfidential description of the intended use. Wait for written authorization. Keep personal and commercial details out of public issues.
 
-### Requesting permission
-
-For research, technical evaluation, or commercial use, contact **Gustavo das Neves Vargas** through the channel you used to obtain repository access. Include your name or organization, intended use, proposed duration, and any plans to integrate the core into a product or offer it as a service. Wait for written authorization before proceeding. Commercial terms, scope, and fees may be negotiated separately.
-
-### Contributions
-
-Design proposals and feedback are welcome. Before submitting code, agree in writing with the maintainer on contribution terms covering modification, commercial licensing, and transfer of rights to third parties. Submit only material you are authorized to share.
+Design questions are welcome. See [contribution terms](CONTRIBUTING.md) before submitting code.

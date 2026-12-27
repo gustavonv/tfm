@@ -1,0 +1,35 @@
+name: Rust
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select stable Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - name: Check formatting and lints
+        run: |
+          cargo +stable fmt --all -- --check
+          cargo +stable clippy --locked --all-targets -- -D warnings
+      - name: Check examples, contracts and documentation
+        run: |
+          cargo +stable test --locked --all-targets
+          cargo +stable test --locked --doc
+          cargo +stable run --locked --quiet
+      - name: Build the freestanding library
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add --toolchain stable aarch64-unknown-none x86_64-unknown-none
+          cargo +stable build --locked --lib --target aarch64-unknown-none
+          cargo +stable build --locked --lib --target x86_64-unknown-none
