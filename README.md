@@ -47,6 +47,10 @@ assert!(second.observe(|&units| units >= 15));
 assert_eq!(*second.evidence(), 20);
 ```
 
+## Open-ended evolution in 0.2.0
+
+Run `cargo run --locked --example evolve` and stop with Ctrl+C. Each line shows one generation of 64 cells in a ring. Try `cargo run --locked --example evolve -- 12 1` to see a single active cell spread across the boundary. The [experiment notes](docs/experiments.md#open-ended-evolution) explain the rule and the two observers.
+
 ## Explore the experiments
 
 | Question | Command |
