@@ -47,6 +47,10 @@ assert!(second.observe(|&units| units >= 15));
 assert_eq!(*second.evidence(), 20);
 ```
 
+## Persistent agents in 0.3.0
+
+The [two-agent experiment](docs/agents.md) feeds each conclusion back into both 64-bit states. A Rust example computes the transition. An optional Python host shares a SQLite history across CLI, MCP and HTTP clients. Run it with deterministic observers or connect a local Ollama model.
+
 ## Open-ended evolution in 0.2.0
 
 Run `cargo run --locked --example evolve` and stop with Ctrl+C. Each line shows one generation of 64 cells in a ring. Try `cargo run --locked --example evolve -- 12 1` to see a single active cell spread across the boundary. The [experiment notes](docs/experiments.md#open-ended-evolution) explain the rule and the two observers.
