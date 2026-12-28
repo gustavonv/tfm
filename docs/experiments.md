@@ -2,6 +2,22 @@
 
 The [Tea Principle](tea-principle.md) asks how much of an interaction can survive a single yes/no answer. These examples explore different ways to preserve evidence. Each uses a deliberately small model. Commands are for users authorized under the [license](../LICENSE).
 
+## Open-ended evolution
+
+```sh
+cargo run --locked --example evolve
+cargo run --locked --example evolve -- 12 1
+cargo run --locked --example evolve -- 12 0
+```
+
+The [experiment](../examples/evolve.rs) stores a ring of 64 cells in one `Maybe<u64>`. Each row displays the most significant bit first. A dot is inactive and a hash is active. The default initial state has only bit 31 active. The optional arguments specify the number of transitions and the initial state as an unsigned decimal integer. Row zero is always the initial state.
+
+Every cell updates simultaneously using Rule 30. Its next bit is `left XOR (self OR right)`. The first and last cells are neighbors. With seed 1, both ends light up after one step. With seed 0, the ring stays dark. Neither outcome stops the simulation.
+
+The center observer reads bit 31 (column 33). The majority observer asks whether more than 32 cells are active. Neither answer enters the update rule. There is no score, selection or target state. The finite deterministic ring eventually repeats.
+
+The live run pauses 200 ms between rows until interrupted with Ctrl+C. Bounded runs skip the delay. Only the current state is kept in memory. Restart with the same seed to replay the same sequence.
+
 ## Light and time
 
 ```sh
