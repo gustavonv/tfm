@@ -3,3 +3,7 @@
 .env
 .env.*
 *.swp
+
+/.venv/
+/.tfm/
+__pycache__/
